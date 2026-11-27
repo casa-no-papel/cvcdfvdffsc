@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="pt-PT">
+<html lang="pt-BR">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -10,25 +10,26 @@
     <meta name="keywords" content="área do cliente, acompanhamento de processos, despachante imobiliário, casa no papel, regularização de imóveis, status do processo imobiliário, brejo paraibano, bananeiras, solânea">
     <meta name="author" content="Casa no Papel">
     
-    <!-- Link para a Logo (Favicon) -->
+    <!-- Favicon -->
     <link rel="icon" type="image/png" href="favicon.png">
     
-    <!-- Open Graph para compartilhar no WhatsApp de forma profissional -->
+    <!-- Open Graph para compartilhar no WhatsApp -->
     <meta property="og:title" content="Área do Cliente - Casa no Papel">
     <meta property="og:description" content="Acompanhe em tempo real o status da sua regularização imobiliária, protocolos e etapas concluídas de forma rápida e segura.">
     <meta property="og:type" content="website">
+    <!-- Dica: troque pelo link completo do seu site na Vercel para a imagem aparecer sempre no WhatsApp -->
+    <meta property="og:image" content="favicon.png">
 
     <script src="https://cdn.tailwindcss.com"></script>
-    <script src="https://unpkg.com/lucide@latest"></script>
+    <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
     
     <style>
         .scroll-horizontal-suave {
             overflow-x: auto;
             scroll-behavior: smooth;
             -webkit-overflow-scrolling: touch;
-            padding-bottom: 10px; /* Espaço para não cortar a sombra */
+            padding-bottom: 10px;
         }
-        /* Esconde a barra de rolagem visualmente, mas mantém a função de rolar */
         .scroll-horizontal-suave::-webkit-scrollbar {
             height: 6px;
         }
@@ -44,293 +45,16 @@
             background: #94a3b8; 
         }
     </style>
-
-    <script type="module">
-        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
-        import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
-        import { getFirestore, doc, onSnapshot } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
-
-        // CONFIGURAÇÃO DO FIREBASE
-        const firebaseConfig = {
-            apiKey: "AIzaSyBknhpgCubdyuoFEgPL-yvjDylmwnMCmJU",
-            authDomain: "casa-no-papel343445fs.firebaseapp.com",
-            projectId: "casa-no-papel343445fs",
-            storageBucket: "casa-no-papel343445fs.firebasestorage.app",
-            messagingSenderId: "739560229761",
-            appId: "1:739560229761:web:f420b6e6571aeb2a123680"
-        };
-
-        let currentUser = null;
-        let unsubscribeSnapshot = null;
-
-        let app, auth, db;
-        try {
-            app = initializeApp(firebaseConfig);
-            auth = getAuth(app);
-            db = getFirestore(app);
-        } catch (e) {
-            console.warn("Firebase não inicializado corretamente.", e);
-        }
-
-        const viewLogin = document.getElementById('view-login');
-        const viewDashboard = document.getElementById('view-dashboard');
-        const loaderAuth = document.getElementById('loader-auth');
-        
-        const userNameHeader = document.getElementById('user-name-header');
-        const statusGeralEl = document.getElementById('status-geral');
-        const imovelEl = document.getElementById('imovel-texto');
-        const protocolosEl = document.getElementById('protocolos-texto');
-        const gridListas = document.getElementById('grid-listas');
-        const listaFeito = document.getElementById('lista-feito');
-        const containerProtocolos = document.getElementById('container-protocolos');
-        const listaProtocolos = document.getElementById('lista-protocolos');
-        const listaFalta = document.getElementById('lista-falta');
-        const containerObservacoes = document.getElementById('container-observacoes');
-        const textoObservacoes = document.getElementById('texto-observacoes');
-        const containerEtapas = document.getElementById('container-etapas');
-        const conteudoDashboard = document.getElementById('conteudo-dashboard');
-        const semDadosMsg = document.getElementById('sem-dados-msg');
-        const loadingDataIndicator = document.getElementById('loading-data');
-
-        function showView(viewName) {
-            viewLogin.classList.add('hidden');
-            viewDashboard.classList.add('hidden');
-            loaderAuth.classList.add('hidden');
-
-            if (viewName === 'login') viewLogin.classList.remove('hidden');
-            else if (viewName === 'dashboard') viewDashboard.classList.remove('hidden');
-            else if (viewName === 'loading') loaderAuth.classList.remove('hidden');
-        }
-
-        // --- Lógica de Renderização de Dados ---
-        function renderDashboardData(data) {
-            loadingDataIndicator.classList.add('hidden');
-            
-            if (!data) {
-                conteudoDashboard.classList.add('hidden');
-                semDadosMsg.classList.remove('hidden');
-                userNameHeader.textContent = currentUser ? currentUser.email : "Usuário";
-                return;
-            }
-
-            semDadosMsg.classList.add('hidden');
-            conteudoDashboard.classList.remove('hidden');
-
-            userNameHeader.textContent = data.nome || 'Cliente';
-            statusGeralEl.textContent = data.statusGeral || 'Em Análise';
-            imovelEl.textContent = data.imovel || ''; 
-            protocolosEl.textContent = data.protocolos || 'Sem protocolos registrados.';
-
-            // Renderizar Etapas Dinâmicas (Timeline com Scroll Horizontal)
-            containerEtapas.innerHTML = '';
-            if (data.etapas && data.etapas.length > 0) {
-                data.etapas.forEach((etapa, index) => {
-                    let icon, bgColor, textColor, statusText;
-                    
-                    if (etapa.status === 'concluido') {
-                        icon = '<i data-lucide="check-circle-2" class="w-5 h-5"></i>';
-                        bgColor = 'bg-green-500';
-                        textColor = 'text-white border-white';
-                        statusText = 'Concluído';
-                    } else if (etapa.status === 'atual') {
-                        icon = '<i data-lucide="circle-dot" class="w-5 h-5"></i>';
-                        bgColor = 'bg-amber-500';
-                        textColor = 'text-white border-white';
-                        statusText = 'Em andamento';
-                    } else {
-                        icon = '<i data-lucide="circle" class="w-4 h-4"></i>';
-                        bgColor = 'bg-slate-200';
-                        textColor = 'text-slate-400 border-white';
-                        statusText = 'Pendente';
-                    }
-
-                    const temLinha = index < data.etapas.length - 1;
-                    const linhaHTML = temLinha ? `<div class="absolute top-4 left-[50%] w-full h-0.5 bg-slate-200 z-0"></div>` : '';
-
-                    const etapaHTML = `
-                        <div class="flex flex-col items-center relative w-36 shrink-0 snap-center group">
-                            ${linhaHTML}
-                            <div class="relative z-10 w-8 h-8 rounded-full flex items-center justify-center shrink-0 border-4 shadow-sm transition-colors duration-300 ${bgColor} ${textColor}">
-                                ${icon}
-                            </div>
-                            <div class="text-center mt-3 w-full px-2">
-                                <p class="font-semibold text-[13px] leading-tight ${etapa.status === 'pendente' ? 'text-slate-400' : 'text-slate-800'}">${etapa.nome}</p>
-                                <p class="text-[10px] text-slate-500 mt-1 uppercase tracking-wider">${statusText}</p>
-                            </div>
-                        </div>
-                    `;
-                    containerEtapas.innerHTML += etapaHTML;
-                });
-            }
-
-            // Ajustar o Grid com base na existência de Protocolos
-            if (data.protocolosLista && data.protocolosLista.length > 0) {
-                containerProtocolos.classList.remove('hidden');
-                gridListas.className = 'grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6';
-                
-                listaProtocolos.innerHTML = '';
-                data.protocolosLista.forEach(item => {
-                    listaProtocolos.innerHTML += `
-                        <li class="flex items-start gap-3 text-slate-700 bg-blue-50/50 p-3 rounded-lg border border-blue-100">
-                            <i data-lucide="bookmark" class="w-5 h-5 text-blue-500 shrink-0 mt-0.5"></i>
-                            <span class="text-sm leading-relaxed">${item}</span>
-                        </li>
-                    `;
-                });
-            } else {
-                containerProtocolos.classList.add('hidden');
-                gridListas.className = 'grid grid-cols-1 md:grid-cols-2 gap-6';
-            }
-
-            // Renderizar O que já foi feito
-            listaFeito.innerHTML = '';
-            if (data.feito && data.feito.length > 0) {
-                data.feito.forEach(item => {
-                    listaFeito.innerHTML += `
-                        <li class="flex items-start gap-3 text-slate-700 bg-slate-50 p-3 rounded-lg border border-slate-100">
-                            <i data-lucide="check-circle-2" class="w-5 h-5 text-green-500 shrink-0 mt-0.5"></i>
-                            <span class="text-sm leading-relaxed">${item}</span>
-                        </li>
-                    `;
-                });
-            } else {
-                listaFeito.innerHTML = '<li class="text-sm text-slate-400">Nenhum item registrado.</li>';
-            }
-
-            // Renderizar O que falta
-            listaFalta.innerHTML = '';
-            if (data.falta && data.falta.length > 0) {
-                data.falta.forEach(item => {
-                    listaFalta.innerHTML += `
-                        <li class="flex items-start gap-3 text-slate-700 bg-amber-50/50 p-3 rounded-lg border border-amber-100">
-                            <i data-lucide="chevron-right" class="w-5 h-5 text-amber-500 shrink-0 mt-0.5"></i>
-                            <span class="text-sm leading-relaxed">${item}</span>
-                        </li>
-                    `;
-                });
-            } else {
-                listaFalta.innerHTML = '<li class="text-sm text-slate-400">Tudo certo! Sem pendências.</li>';
-            }
-
-            // Renderizar Observações
-            if (data.observacoes && data.observacoes.trim() !== '') {
-                containerObservacoes.classList.remove('hidden');
-                textoObservacoes.textContent = data.observacoes;
-            } else {
-                containerObservacoes.classList.add('hidden');
-            }
-
-            lucide.createIcons();
-        }
-
-        // --- Lógica de Autenticação e Pop-up do WhatsApp ---
-        document.addEventListener('DOMContentLoaded', () => {
-            lucide.createIcons();
-
-            const formLogin = document.getElementById('form-login');
-            const btnLogout = document.getElementById('btn-logout');
-            const erroLogin = document.getElementById('erro-login');
-            const textoErroLogin = document.getElementById('texto-erro-login');
-            const btnSubmitText = document.getElementById('btn-submit-text');
-
-            // Controle do Modal WhatsApp
-            const waBtn = document.getElementById('btn-whatsapp');
-            const waModal = document.getElementById('whatsapp-modal');
-            const waClose = document.getElementById('close-wa-modal');
-
-            waBtn.addEventListener('click', (e) => {
-                e.preventDefault();
-                waModal.classList.remove('hidden');
-            });
-
-            waClose.addEventListener('click', () => {
-                waModal.classList.add('hidden');
-            });
-
-            waModal.addEventListener('click', (e) => {
-                if (e.target === waModal) {
-                    waModal.classList.add('hidden');
-                }
-            });
-
-            if (auth) {
-                onAuthStateChanged(auth, (user) => {
-                    if (user && !user.isAnonymous) {
-                        currentUser = user;
-                        showView('dashboard');
-                        buscarDadosFirestore(user.uid);
-                    } else {
-                        currentUser = null;
-                        if(unsubscribeSnapshot) unsubscribeSnapshot();
-                        showView('login');
-                    }
-                });
-            } else {
-                showView('login');
-            }
-
-            function buscarDadosFirestore(uid) {
-                if (!db) return;
-                loadingDataIndicator.classList.remove('hidden');
-                conteudoDashboard.classList.add('hidden');
-                semDadosMsg.classList.add('hidden');
-
-                const docRef = doc(db, 'clientes', uid);
-                
-                unsubscribeSnapshot = onSnapshot(docRef, (docSnap) => {
-                    if (docSnap.exists()) {
-                        renderDashboardData(docSnap.data());
-                    } else {
-                        renderDashboardData(null);
-                    }
-                }, (error) => {
-                    console.error("Erro:", error);
-                    renderDashboardData(null);
-                });
-            }
-
-            formLogin.addEventListener('submit', async (e) => {
-                e.preventDefault();
-                const email = document.getElementById('email').value;
-                const password = document.getElementById('password').value;
-
-                if (!auth) return;
-
-                erroLogin.classList.add('hidden');
-                btnSubmitText.textContent = 'Entrando...';
-
-                try {
-                    await signInWithEmailAndPassword(auth, email, password);
-                } catch (error) {
-                    mostrarErro('E-mail ou senha incorretos.');
-                } finally {
-                    btnSubmitText.textContent = 'Acessar meu processo';
-                }
-            });
-
-            function mostrarErro(msg) {
-                textoErroLogin.textContent = msg;
-                erroLogin.classList.remove('hidden');
-            }
-
-            btnLogout.addEventListener('click', async () => {
-                if(unsubscribeSnapshot) unsubscribeSnapshot();
-                if (auth && currentUser) await signOut(auth);
-                else showView('login');
-                document.getElementById('email').value = '';
-                document.getElementById('password').value = '';
-                erroLogin.classList.add('hidden');
-            });
-        });
-    </script>
 </head>
 <body class="bg-slate-100 font-sans text-slate-800 antialiased">
 
+    <!-- Loader Inicial -->
     <div id="loader-auth" class="min-h-screen bg-slate-50 flex items-center justify-center">
         <div class="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-slate-900"></div>
     </div>
 
-    <div id="view-login" class="min-h-screen flex flex-col justify-center items-center p-4 hidden">
+    <!-- Tela de Login -->
+    <div id="view-login" class="min-h-screen hidden flex-col justify-center items-center p-4">
         <div class="max-w-md w-full bg-white rounded-2xl shadow-xl overflow-hidden">
             <div class="bg-slate-900 p-8 text-center">
                 <div class="w-16 h-16 bg-amber-500 rounded-full flex items-center justify-center mx-auto mb-4 shadow-lg">
@@ -341,29 +65,41 @@
             </div>
             <div class="p-8">
                 <form id="form-login" class="space-y-5">
-                    <div id="erro-login" class="hidden bg-red-50 text-red-600 p-3 rounded-lg flex items-start gap-2 text-sm">
+                    <div id="erro-login" class="hidden bg-red-50 text-red-600 p-3 rounded-lg flex items-start gap-2 text-sm border border-red-100">
                         <i data-lucide="alert-circle" class="w-5 h-5 shrink-0"></i>
                         <span id="texto-erro-login">Erro no login</span>
                     </div>
+                    <div id="sucesso-login" class="hidden bg-green-50 text-green-700 p-3 rounded-lg flex items-start gap-2 text-sm border border-green-100">
+                        <i data-lucide="check-circle-2" class="w-5 h-5 shrink-0"></i>
+                        <span id="texto-sucesso-login"></span>
+                    </div>
                     <div>
-                        <label class="block text-sm font-medium text-slate-700 mb-1">E-mail</label>
+                        <label for="email" class="block text-sm font-medium text-slate-700 mb-1">E-mail</label>
                         <div class="relative">
                             <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
                                 <i data-lucide="mail" class="h-5 w-5 text-slate-400"></i>
                             </div>
-                            <input id="email" type="email" class="block w-full pl-10 pr-3 py-3 border border-slate-300 rounded-lg focus:ring-amber-500 outline-none sm:text-sm" placeholder="seu@email.com" required />
+                            <input id="email" type="email" autocomplete="email" class="block w-full pl-10 pr-3 py-3 border border-slate-300 rounded-lg focus:ring-2 focus:ring-amber-500 focus:border-amber-500 outline-none sm:text-sm" placeholder="seu@email.com" required />
                         </div>
                     </div>
                     <div>
-                        <label class="block text-sm font-medium text-slate-700 mb-1">Senha</label>
+                        <div class="flex items-center justify-between mb-1">
+                            <label for="password" class="block text-sm font-medium text-slate-700">Senha</label>
+                            <button type="button" id="btn-esqueci-senha" class="text-xs font-medium text-amber-600 hover:text-amber-700 hover:underline">
+                                Esqueci minha senha
+                            </button>
+                        </div>
                         <div class="relative">
                             <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
                                 <i data-lucide="lock" class="h-5 w-5 text-slate-400"></i>
                             </div>
-                            <input id="password" type="password" class="block w-full pl-10 pr-3 py-3 border border-slate-300 rounded-lg focus:ring-amber-500 outline-none sm:text-sm" placeholder="••••••••" required />
+                            <input id="password" type="password" autocomplete="current-password" class="block w-full pl-10 pr-10 py-3 border border-slate-300 rounded-lg focus:ring-2 focus:ring-amber-500 focus:border-amber-500 outline-none sm:text-sm" placeholder="••••••••" required />
+                            <button type="button" id="btn-toggle-senha" class="absolute inset-y-0 right-0 pr-3 flex items-center text-slate-400 hover:text-slate-600" title="Mostrar/Ocultar senha">
+                                <i data-lucide="eye" class="h-5 w-5"></i>
+                            </button>
                         </div>
                     </div>
-                    <button type="submit" id="btn-submit" class="w-full flex justify-center py-3 px-4 rounded-lg shadow-sm text-sm font-medium text-slate-900 bg-amber-500 hover:bg-amber-400 focus:outline-none transition-colors">
+                    <button type="submit" id="btn-submit" class="w-full flex justify-center py-3 px-4 rounded-lg shadow-sm text-sm font-semibold text-slate-900 bg-amber-500 hover:bg-amber-400 focus:outline-none transition-colors disabled:opacity-60">
                         <span id="btn-submit-text">Acessar meu processo</span>
                     </button>
                 </form>
@@ -371,6 +107,7 @@
         </div>
     </div>
 
+    <!-- Tela do Dashboard -->
     <div id="view-dashboard" class="min-h-screen hidden flex-col">
         <header class="bg-slate-900 text-white shadow-md">
             <div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
@@ -399,6 +136,7 @@
             <div id="sem-dados-msg" class="hidden bg-white p-8 rounded-xl shadow-sm text-center border border-slate-200">
                 <i data-lucide="alert-circle" class="w-12 h-12 text-amber-500 mx-auto mb-4"></i>
                 <h2 class="text-xl font-bold text-slate-800 mb-2">Nenhum processo encontrado</h2>
+                <p class="text-sm text-slate-500 max-w-md mx-auto">Seu cadastro ainda está sendo vinculado ao processo. Caso já tenha iniciado o atendimento, fale conosco pelo botão do WhatsApp no canto inferior direito.</p>
             </div>
 
             <div id="conteudo-dashboard" class="hidden space-y-6">
@@ -424,8 +162,7 @@
                     </h3>
                     
                     <div class="scroll-horizontal-suave snap-x w-full">
-                        <div id="container-etapas" class="flex flex-row justify-start items-start gap-0 relative w-max px-2">
-                            </div>
+                        <div id="container-etapas" class="flex flex-row justify-start items-start gap-0 relative w-max px-2"></div>
                     </div>
                 </div>
 
@@ -476,9 +213,9 @@
                 <path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51a12.8 12.8 0 0 0-.57-.01c-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 0 1-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 0 1-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 0 1 2.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0 0 12.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 0 0 5.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 0 0-3.48-8.413Z"/>
             </svg>
         </button>
-
     </div>
 
+    <!-- Modal WhatsApp -->
     <div id="whatsapp-modal" class="fixed inset-0 bg-slate-900/60 hidden z-[100] flex items-center justify-center p-4 backdrop-blur-sm">
         <div class="bg-white rounded-2xl shadow-2xl w-full max-w-sm overflow-hidden" id="whatsapp-modal-content">
             <div class="p-4 border-b border-slate-100 flex justify-between items-center bg-slate-50">
@@ -490,7 +227,7 @@
                 </button>
             </div>
             <div class="p-4 space-y-3">
-                <a href="https://wa.me/5583993339357" target="_blank" class="w-full flex items-center gap-4 p-3 rounded-xl border border-slate-100 hover:bg-green-50 hover:border-green-200 transition-all group shadow-sm hover:shadow-md">
+                <a href="https://wa.me/5583993339357" target="_blank" rel="noopener noreferrer" class="w-full flex items-center gap-4 p-3 rounded-xl border border-slate-100 hover:bg-green-50 hover:border-green-200 transition-all group shadow-sm hover:shadow-md">
                     <div class="w-12 h-12 bg-green-100 rounded-full flex items-center justify-center text-green-600 group-hover:bg-[#25D366] group-hover:text-white transition-colors">
                         <i data-lucide="user" class="w-6 h-6"></i>
                     </div>
@@ -501,7 +238,7 @@
                     <i data-lucide="chevron-right" class="w-5 h-5 text-slate-300 group-hover:text-green-500"></i>
                 </a>
                 
-                <a href="https://wa.me/5583998440523" target="_blank" class="w-full flex items-center gap-4 p-3 rounded-xl border border-slate-100 hover:bg-blue-50 hover:border-blue-200 transition-all group shadow-sm hover:shadow-md">
+                <a href="https://wa.me/5583998440523" target="_blank" rel="noopener noreferrer" class="w-full flex items-center gap-4 p-3 rounded-xl border border-slate-100 hover:bg-blue-50 hover:border-blue-200 transition-all group shadow-sm hover:shadow-md">
                     <div class="w-12 h-12 bg-blue-100 rounded-full flex items-center justify-center text-blue-600 group-hover:bg-blue-500 group-hover:text-white transition-colors">
                         <i data-lucide="file-signature" class="w-6 h-6"></i>
                     </div>
@@ -512,7 +249,7 @@
                     <i data-lucide="chevron-right" class="w-5 h-5 text-slate-300 group-hover:text-blue-500"></i>
                 </a>
 
-                <a href="https://wa.me/5583996801640" target="_blank" class="w-full flex items-center gap-4 p-3 rounded-xl border border-slate-100 hover:bg-amber-50 hover:border-amber-200 transition-all group shadow-sm hover:shadow-md">
+                <a href="https://wa.me/5583996801640" target="_blank" rel="noopener noreferrer" class="w-full flex items-center gap-4 p-3 rounded-xl border border-slate-100 hover:bg-amber-50 hover:border-amber-200 transition-all group shadow-sm hover:shadow-md">
                     <div class="w-12 h-12 bg-amber-100 rounded-full flex items-center justify-center text-amber-600 group-hover:bg-amber-500 group-hover:text-white transition-colors">
                         <i data-lucide="landmark" class="w-6 h-6"></i>
                     </div>
@@ -526,5 +263,396 @@
         </div>
     </div>
 
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
+        import { getAuth, signInWithEmailAndPassword, sendPasswordResetEmail, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
+        import { getFirestore, doc, onSnapshot } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
+
+        // CONFIGURAÇÃO DO FIREBASE
+        const firebaseConfig = {
+            apiKey: "AIzaSyBknhpgCubdyuoFEgPL-yvjDylmwnMCmJU",
+            authDomain: "casa-no-papel343445fs.firebaseapp.com",
+            projectId: "casa-no-papel343445fs",
+            storageBucket: "casa-no-papel343445fs.firebasestorage.app",
+            messagingSenderId: "739560229761",
+            appId: "1:739560229761:web:f420b6e6571aeb2a123680"
+        };
+
+        let currentUser = null;
+        let unsubscribeSnapshot = null;
+
+        let app, auth, db;
+        try {
+            app = initializeApp(firebaseConfig);
+            auth = getAuth(app);
+            db = getFirestore(app);
+        } catch (e) {
+            console.error("Firebase não inicializado corretamente.", e);
+        }
+
+        // Proteção contra XSS
+        function escapeHTML(str) {
+            if (typeof str !== 'string') return '';
+            return str
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#039;');
+        }
+
+        const viewLogin = document.getElementById('view-login');
+        const viewDashboard = document.getElementById('view-dashboard');
+        const loaderAuth = document.getElementById('loader-auth');
+        
+        const userNameHeader = document.getElementById('user-name-header');
+        const statusGeralEl = document.getElementById('status-geral');
+        const imovelEl = document.getElementById('imovel-texto');
+        const protocolosEl = document.getElementById('protocolos-texto');
+        const gridListas = document.getElementById('grid-listas');
+        const listaFeito = document.getElementById('lista-feito');
+        const containerProtocolos = document.getElementById('container-protocolos');
+        const listaProtocolos = document.getElementById('lista-protocolos');
+        const listaFalta = document.getElementById('lista-falta');
+        const containerObservacoes = document.getElementById('container-observacoes');
+        const textoObservacoes = document.getElementById('texto-observacoes');
+        const containerEtapas = document.getElementById('container-etapas');
+        const conteudoDashboard = document.getElementById('conteudo-dashboard');
+        const semDadosMsg = document.getElementById('sem-dados-msg');
+        const loadingDataIndicator = document.getElementById('loading-data');
+
+        function showView(viewName) {
+            viewLogin.classList.add('hidden');
+            viewLogin.classList.remove('flex');
+            viewDashboard.classList.add('hidden');
+            viewDashboard.classList.remove('flex');
+            loaderAuth.classList.add('hidden');
+            loaderAuth.classList.remove('flex');
+
+            if (viewName === 'login') {
+                viewLogin.classList.remove('hidden');
+                viewLogin.classList.add('flex');
+            } else if (viewName === 'dashboard') {
+                viewDashboard.classList.remove('hidden');
+                viewDashboard.classList.add('flex');
+            } else if (viewName === 'loading') {
+                loaderAuth.classList.remove('hidden');
+                loaderAuth.classList.add('flex');
+            }
+        }
+
+        function renderDashboardData(data) {
+            loadingDataIndicator.classList.add('hidden');
+            
+            if (!data) {
+                conteudoDashboard.classList.add('hidden');
+                semDadosMsg.classList.remove('hidden');
+                userNameHeader.textContent = currentUser ? currentUser.email : "Usuário";
+                return;
+            }
+
+            semDadosMsg.classList.add('hidden');
+            conteudoDashboard.classList.remove('hidden');
+
+            userNameHeader.textContent = data.nome || 'Cliente';
+            statusGeralEl.textContent = data.statusGeral || 'Em Análise';
+            imovelEl.textContent = data.imovel || 'Não informado'; 
+            protocolosEl.textContent = data.protocolos || 'Sem protocolos registrados.';
+
+            // Renderizar Etapas Dinâmicas
+            let etapasHTML = '';
+            if (Array.isArray(data.etapas) && data.etapas.length > 0) {
+                data.etapas.forEach((etapa, index) => {
+                    let icon, bgColor, textColor, statusText;
+                    const isAtual = etapa.status === 'atual';
+                    
+                    if (etapa.status === 'concluido') {
+                        icon = '<i data-lucide="check-circle-2" class="w-5 h-5"></i>';
+                        bgColor = 'bg-green-500';
+                        textColor = 'text-white border-white';
+                        statusText = 'Concluído';
+                    } else if (isAtual) {
+                        icon = '<i data-lucide="circle-dot" class="w-5 h-5"></i>';
+                        bgColor = 'bg-amber-500';
+                        textColor = 'text-white border-white';
+                        statusText = 'Em andamento';
+                    } else {
+                        icon = '<i data-lucide="circle" class="w-4 h-4"></i>';
+                        bgColor = 'bg-slate-200';
+                        textColor = 'text-slate-400 border-white';
+                        statusText = 'Pendente';
+                    }
+
+                    const temLinha = index < data.etapas.length - 1;
+                    const linhaHTML = temLinha ? `<div class="absolute top-4 left-[50%] w-full h-0.5 bg-slate-200 z-0"></div>` : '';
+
+                    etapasHTML += `
+                        <div ${isAtual ? 'data-etapa-atual="true"' : ''} class="flex flex-col items-center relative w-36 shrink-0 snap-center group">
+                            ${linhaHTML}
+                            <div class="relative z-10 w-8 h-8 rounded-full flex items-center justify-center shrink-0 border-4 shadow-sm transition-colors duration-300 ${bgColor} ${textColor}">
+                                ${icon}
+                            </div>
+                            <div class="text-center mt-3 w-full px-2">
+                                <p class="font-semibold text-[13px] leading-tight ${etapa.status === 'pendente' ? 'text-slate-400' : 'text-slate-800'}">${escapeHTML(etapa.nome)}</p>
+                                <p class="text-[10px] text-slate-500 mt-1 uppercase tracking-wider">${statusText}</p>
+                            </div>
+                        </div>
+                    `;
+                });
+            }
+            containerEtapas.innerHTML = etapasHTML;
+
+            // Centralizar automaticamente na etapa atual
+            const etapaAtualEl = containerEtapas.querySelector('[data-etapa-atual="true"]');
+            if (etapaAtualEl) {
+                setTimeout(() => {
+                    etapaAtualEl.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+                }, 150);
+            }
+
+            // Renderizar Protocolos com botão de copiar
+            if (Array.isArray(data.protocolosLista) && data.protocolosLista.length > 0) {
+                containerProtocolos.classList.remove('hidden');
+                gridListas.className = 'grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6';
+                
+                let protocolosHTML = '';
+                data.protocolosLista.forEach(item => {
+                    const safeItem = escapeHTML(item);
+                    protocolosHTML += `
+                        <li class="flex items-start justify-between gap-2 text-slate-700 bg-blue-50/50 p-3 rounded-lg border border-blue-100">
+                            <div class="flex items-start gap-3">
+                                <i data-lucide="bookmark" class="w-5 h-5 text-blue-500 shrink-0 mt-0.5"></i>
+                                <span class="text-sm leading-relaxed break-words">${safeItem}</span>
+                            </div>
+                            <button type="button" data-copy="${safeItem}" class="btn-copiar-protocolo text-slate-400 hover:text-blue-600 p-1 rounded transition-colors shrink-0" title="Copiar protocolo">
+                                <i data-lucide="copy" class="w-4 h-4"></i>
+                            </button>
+                        </li>
+                    `;
+                });
+                listaProtocolos.innerHTML = protocolosHTML;
+            } else {
+                containerProtocolos.classList.add('hidden');
+                gridListas.className = 'grid grid-cols-1 md:grid-cols-2 gap-6';
+            }
+
+            // Renderizar O que já foi feito
+            if (Array.isArray(data.feito) && data.feito.length > 0) {
+                let feitoHTML = '';
+                data.feito.forEach(item => {
+                    feitoHTML += `
+                        <li class="flex items-start gap-3 text-slate-700 bg-slate-50 p-3 rounded-lg border border-slate-100">
+                            <i data-lucide="check-circle-2" class="w-5 h-5 text-green-500 shrink-0 mt-0.5"></i>
+                            <span class="text-sm leading-relaxed">${escapeHTML(item)}</span>
+                        </li>
+                    `;
+                });
+                listaFeito.innerHTML = feitoHTML;
+            } else {
+                listaFeito.innerHTML = '<li class="text-sm text-slate-400">Nenhum item registrado.</li>';
+            }
+
+            // Renderizar O que falta
+            if (Array.isArray(data.falta) && data.falta.length > 0) {
+                let faltaHTML = '';
+                data.falta.forEach(item => {
+                    faltaHTML += `
+                        <li class="flex items-start gap-3 text-slate-700 bg-amber-50/50 p-3 rounded-lg border border-amber-100">
+                            <i data-lucide="chevron-right" class="w-5 h-5 text-amber-500 shrink-0 mt-0.5"></i>
+                            <span class="text-sm leading-relaxed">${escapeHTML(item)}</span>
+                        </li>
+                    `;
+                });
+                listaFalta.innerHTML = faltaHTML;
+            } else {
+                listaFalta.innerHTML = '<li class="text-sm text-slate-400">Tudo certo! Sem pendências.</li>';
+            }
+
+            // Renderizar Observações
+            if (data.observacoes && data.observacoes.trim() !== '') {
+                containerObservacoes.classList.remove('hidden');
+                textoObservacoes.textContent = data.observacoes;
+            } else {
+                containerObservacoes.classList.add('hidden');
+            }
+
+            lucide.createIcons();
+        }
+
+        // Evento de copiar protocolo (delegação de evento)
+        listaProtocolos.addEventListener('click', async (e) => {
+            const btn = e.target.closest('.btn-copiar-protocolo');
+            if (!btn) return;
+            const texto = btn.getAttribute('data-copy');
+            try {
+                await navigator.clipboard.writeText(texto);
+                btn.innerHTML = '<i data-lucide="check" class="w-4 h-4 text-green-600"></i>';
+                lucide.createIcons();
+                setTimeout(() => {
+                    btn.innerHTML = '<i data-lucide="copy" class="w-4 h-4"></i>';
+                    lucide.createIcons();
+                }, 1500);
+            } catch (err) {
+                console.error('Falha ao copiar:', err);
+            }
+        });
+
+        // Inicialização
+        lucide.createIcons();
+
+        const formLogin = document.getElementById('form-login');
+        const btnLogout = document.getElementById('btn-logout');
+        const btnSubmit = document.getElementById('btn-submit');
+        const btnSubmitText = document.getElementById('btn-submit-text');
+        const btnEsqueciSenha = document.getElementById('btn-esqueci-senha');
+        const btnToggleSenha = document.getElementById('btn-toggle-senha');
+        const inputPassword = document.getElementById('password');
+        const erroLogin = document.getElementById('erro-login');
+        const textoErroLogin = document.getElementById('texto-erro-login');
+        const sucessoLogin = document.getElementById('sucesso-login');
+        const textoSucessoLogin = document.getElementById('texto-sucesso-login');
+
+        // Mostrar/ocultar senha
+        btnToggleSenha.addEventListener('click', () => {
+            const isPassword = inputPassword.type === 'password';
+            inputPassword.type = isPassword ? 'text' : 'password';
+            btnToggleSenha.innerHTML = isPassword
+                ? '<i data-lucide="eye-off" class="h-5 w-5"></i>'
+                : '<i data-lucide="eye" class="h-5 w-5"></i>';
+            lucide.createIcons();
+        });
+
+        // Modal WhatsApp
+        const waBtn = document.getElementById('btn-whatsapp');
+        const waModal = document.getElementById('whatsapp-modal');
+        const waClose = document.getElementById('close-wa-modal');
+
+        waBtn.addEventListener('click', (e) => {
+            e.preventDefault();
+            waModal.classList.remove('hidden');
+        });
+
+        waClose.addEventListener('click', () => waModal.classList.add('hidden'));
+        waModal.addEventListener('click', (e) => {
+            if (e.target === waModal) waModal.classList.add('hidden');
+        });
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') waModal.classList.add('hidden');
+        });
+
+        function mostrarErro(msg) {
+            sucessoLogin.classList.add('hidden');
+            textoErroLogin.textContent = msg;
+            erroLogin.classList.remove('hidden');
+        }
+
+        function mostrarSucesso(msg) {
+            erroLogin.classList.add('hidden');
+            textoSucessoLogin.textContent = msg;
+            sucessoLogin.classList.remove('hidden');
+        }
+
+        function buscarDadosFirestore(uid) {
+            if (!db) return;
+            if (unsubscribeSnapshot) {
+                unsubscribeSnapshot();
+                unsubscribeSnapshot = null;
+            }
+
+            loadingDataIndicator.classList.remove('hidden');
+            conteudoDashboard.classList.add('hidden');
+            semDadosMsg.classList.add('hidden');
+
+            const docRef = doc(db, 'clientes', uid);
+            unsubscribeSnapshot = onSnapshot(docRef, (docSnap) => {
+                if (docSnap.exists()) {
+                    renderDashboardData(docSnap.data());
+                } else {
+                    renderDashboardData(null);
+                }
+            }, (error) => {
+                console.error("Erro ao ler dados:", error);
+                renderDashboardData(null);
+            });
+        }
+
+        if (auth) {
+            onAuthStateChanged(auth, (user) => {
+                if (user && !user.isAnonymous) {
+                    currentUser = user;
+                    showView('dashboard');
+                    buscarDadosFirestore(user.uid);
+                } else {
+                    currentUser = null;
+                    if (unsubscribeSnapshot) {
+                        unsubscribeSnapshot();
+                        unsubscribeSnapshot = null;
+                    }
+                    showView('login');
+                }
+            });
+        } else {
+            showView('login');
+        }
+
+        // Login com tratamento específico de erros
+        formLogin.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const email = document.getElementById('email').value.trim();
+            const password = inputPassword.value;
+
+            if (!auth) return;
+
+            erroLogin.classList.add('hidden');
+            sucessoLogin.classList.add('hidden');
+            btnSubmit.disabled = true;
+            btnSubmitText.textContent = 'Entrando...';
+
+            try {
+                await signInWithEmailAndPassword(auth, email, password);
+            } catch (error) {
+                if (error.code === 'auth/too-many-requests') {
+                    mostrarErro('Muitas tentativas seguidas. Aguarde alguns minutos e tente novamente.');
+                } else if (error.code === 'auth/network-request-failed') {
+                    mostrarErro('Sem conexão com a internet. Verifique sua rede.');
+                } else {
+                    mostrarErro('E-mail ou senha incorretos.');
+                }
+            } finally {
+                btnSubmit.disabled = false;
+                btnSubmitText.textContent = 'Acessar meu processo';
+            }
+        });
+
+        // Recuperação de senha
+        btnEsqueciSenha.addEventListener('click', async () => {
+            const email = document.getElementById('email').value.trim();
+            if (!email) {
+                mostrarErro('Digite seu e-mail no campo acima para receber o link de redefinição.');
+                return;
+            }
+            try {
+                await sendPasswordResetEmail(auth, email);
+                mostrarSucesso('Link de redefinição enviado! Verifique sua caixa de entrada ou spam.');
+            } catch (error) {
+                mostrarErro('Não foi possível enviar o e-mail. Verifique se o endereço está correto.');
+            }
+        });
+
+        // Logout
+        btnLogout.addEventListener('click', async () => {
+            if (unsubscribeSnapshot) {
+                unsubscribeSnapshot();
+                unsubscribeSnapshot = null;
+            }
+            if (auth && currentUser) await signOut(auth);
+            else showView('login');
+
+            document.getElementById('email').value = '';
+            inputPassword.value = '';
+            erroLogin.classList.add('hidden');
+            sucessoLogin.classList.add('hidden');
+        });
+    </script>
 </body>
 </html>
